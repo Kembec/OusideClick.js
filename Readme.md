@@ -1,34 +1,57 @@
 # OutsideClick.js
 
-## Description
-
-`OutsideClick.js` is a JavaScript library that provides a simple way to handle clicks outside of a specified element. This is particularly useful for modal dialogs, dropdowns, and other components where you want to detect interaction outside the component to close or modify its state.
+Detect pointer events outside a DOM element. Zero dependencies, SSR-safe, ESM + CJS.
 
 ## Installation
 
-You can install the library via npm:
-
 ```bash
-npm install @kembec/outside-click-js
+pnpm add @kembec/outside-click-js
 ```
 
 ## Usage
 
-Import the `outsideClick` function from the library, specify the element ID, the callback function for outside clicks, and an optional timeout to delay the event handling. This is useful in scenarios where you may want to ensure that the DOM has completed certain updates or animations before attaching the event listener.
+```ts
+import { outsideClick } from "@kembec/outside-click-js";
 
-```javascript
-import { outsideClick } from '@kembec/outside-click-js';
+const cancel = outsideClick("my-dropdown", () => {
+  console.log("clicked outside");
+});
 
-outsideClick('myElementId', () => {
-    console.log('Clicked outside the specified element!');
-}, 500); // The event handler will be attached after a 500 ms delay.
+cancel();
+
+outsideClick("my-modal", closeModal, { timeout: 100 });
+
+const controller = new AbortController();
+outsideClick("my-menu", closeMenu, { signal: controller.signal });
+controller.abort();
+
+const el = document.querySelector("#panel")!;
+outsideClick(el, handleOutside);
 ```
 
+## API
 
-## Contributing
+```ts
+outsideClick(
+  target: string | HTMLElement,
+  onOutsideClick: () => void,
+  options?: { timeout?: number; signal?: AbortSignal }
+): () => void
+```
 
-Contributions are welcome! If you'd like to help improve this plugin, please feel free to submit a pull request or open an issue on the [GitHub repository](https://github.com/Kembec/OusideClick.js.git).
+- **`target`** — element ID string or `HTMLElement` reference
+- **`onOutsideClick`** — called once on the first `pointerdown` outside `target`
+- **`options.timeout`** — ms to wait before attaching the listener (default `0`)
+- **`options.signal`** — `AbortSignal` to cancel the listener externally
+- **Returns** a `cancel()` function — call it to remove the listener before it fires
+
+## Migration from v1
+
+| v1 | v2 |
+|---|---|
+| `outsideClick('id', cb, 500)` | `outsideClick('id', cb, { timeout: 500 })` |
+| Return value was `void` | Now returns `() => void` (cleanup) |
 
 ## License
 
-This plugin is available under the AGPL-3.0 license. For more information, please refer to the LICENSE file in the repository.
+AGPL-3.0

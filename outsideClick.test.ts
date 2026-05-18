@@ -1,54 +1,83 @@
-import { outsideClick } from './src/index';
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { outsideClick } from "./src/index";
 
-describe('outsideClick', () => {
-    beforeEach(() => {
-        document.body.innerHTML = '<div id="testElement"></div>';
-        jest.useFakeTimers();
-    });
+function dispatchPointerDown(target: EventTarget): void {
+	const event =
+		typeof PointerEvent !== "undefined"
+			? new PointerEvent("pointerdown", { bubbles: true })
+			: new MouseEvent("pointerdown", { bubbles: true });
+	target.dispatchEvent(event);
+}
 
-    afterEach(() => {
-        jest.useRealTimers();
-    });
+describe("outsideClick", () => {
+	beforeEach(() => {
+		document.body.innerHTML = '<div id="target"><span id="inner"></span></div>';
+		vi.useFakeTimers();
+	});
 
-    it('should call onOutsideClick when clicking outside the specified element', () => {
-        const elementId = 'testElement';
-        const onOutsideClick = jest.fn();
+	afterEach(() => {
+		vi.useRealTimers();
+	});
 
-        outsideClick(elementId, onOutsideClick);
+	it("fires callback on outside pointerdown and removes listener", () => {
+		const cb = vi.fn();
+		outsideClick("target", cb);
+		vi.runAllTimers();
 
-        jest.advanceTimersByTime(0);
+		dispatchPointerDown(document.body);
+		expect(cb).toHaveBeenCalledTimes(1);
 
-        const outsideElement = document.body;
-        const mouseDownEvent = new MouseEvent('pointerdown', { bubbles: true });
-        // @ts-ignore
-        window.PointerEvent = class extends MouseEvent {
-            constructor(type: string, eventInitDict: MouseEventInit) {
-                super(type, eventInitDict);
-            }
-        };
-        outsideElement.dispatchEvent(mouseDownEvent);
+		dispatchPointerDown(document.body);
+		expect(cb).toHaveBeenCalledTimes(1);
+	});
 
-        expect(onOutsideClick).toHaveBeenCalled();
+	it("does NOT fire when clicking inside the element", () => {
+		const cb = vi.fn();
+		outsideClick("target", cb);
+		vi.runAllTimers();
 
-        outsideElement.dispatchEvent(mouseDownEvent);
-        expect(onOutsideClick).toHaveBeenCalledTimes(1);
-    });
+		dispatchPointerDown(document.getElementById("inner")!);
+		expect(cb).not.toHaveBeenCalled();
+	});
 
-    it('should call onOutsideClick when touchstart outside the specified element', () => {
-        const elementId = 'testElement';
-        const onOutsideClick = jest.fn();
+	it("accepts an HTMLElement directly", () => {
+		const cb = vi.fn();
+		const el = document.getElementById("target")!;
+		outsideClick(el, cb);
+		vi.runAllTimers();
 
-        outsideClick(elementId, onOutsideClick);
+		dispatchPointerDown(document.body);
+		expect(cb).toHaveBeenCalledTimes(1);
+	});
 
-        jest.advanceTimersByTime(0);
+	it("returned cleanup function cancels listener before timeout fires", () => {
+		const cb = vi.fn();
+		const cancel = outsideClick("target", cb, { timeout: 200 });
+		cancel();
+		vi.advanceTimersByTime(200);
 
-        const outsideElement = document.body;
-        const touchStartEvent = new TouchEvent('touchstart', { bubbles: true });
-        outsideElement.dispatchEvent(touchStartEvent);
+		dispatchPointerDown(document.body);
+		expect(cb).not.toHaveBeenCalled();
+	});
 
-        expect(onOutsideClick).toHaveBeenCalled();
+	it("AbortSignal cancels the listener", () => {
+		const cb = vi.fn();
+		const controller = new AbortController();
+		outsideClick("target", cb, { signal: controller.signal });
+		vi.runAllTimers();
 
-        outsideElement.dispatchEvent(touchStartEvent);
-        expect(onOutsideClick).toHaveBeenCalledTimes(1);
-    });
+		controller.abort();
+		dispatchPointerDown(document.body);
+		expect(cb).not.toHaveBeenCalled();
+	});
+
+	it("returns no-op when document is undefined (SSR simulation)", () => {
+		const original = global.document;
+		// @ts-expect-error SSR simulation
+		delete global.document;
+		const cancel = outsideClick("target", vi.fn());
+		expect(cancel).toBeTypeOf("function");
+		expect(() => cancel()).not.toThrow();
+		global.document = original;
+	});
 });
