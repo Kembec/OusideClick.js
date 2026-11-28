@@ -15,9 +15,9 @@
   "sideEffects": false,
   "files": ["dist"],
   "scripts": {
-    "build": "tsup src/index.ts --format cjs,esm --dts --clean",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "build": "bun --bun tsup src/index.ts --format cjs,esm --dts --clean",
+    "test": "bun --bun vitest run",
+    "test:coverage": "bun --bun vitest run --coverage"
   },
   "repository": {
     "type": "git",
